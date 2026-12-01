@@ -1,0 +1,351 @@
+name: Build Launcher
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Accept SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+      - name: Create Android project
+        run: |
+          P=proj/app/src/main
+          mkdir -p $P/java/com/doom/launcher $P/assets
+          cat > $P/assets/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="hi"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+          <title>Launcher Animation</title>
+          <style>
+          :root{color-scheme:dark}
+          html,body{height:100%;margin:0;background:#010503;overflow:hidden}
+          #cam{position:fixed;inset:0;animation:zoom 18s ease-in-out infinite alternate;transform-origin:50% 70%}
+          @keyframes zoom{to{transform:scale(1.07)}}
+          svg,canvas{position:absolute;inset:0;width:100%;height:100%}
+          .pane{animation:fl 4s ease-in-out infinite}
+          @keyframes fl{50%{opacity:.4}}
+          #glow{animation:pulse 5s ease-in-out infinite}
+          @keyframes pulse{50%{opacity:.55}}
+          .flame{transform-box:fill-box;transform-origin:50% 100%;animation:fire .35s ease-in-out infinite alternate}
+          @keyframes fire{from{transform:scale(1,1) skewX(-4deg)}to{transform:scale(.85,1.2) skewX(5deg)}}
+          .ray{animation:ray 7s ease-in-out infinite}
+          @keyframes ray{0%,100%{opacity:.15}50%{opacity:.7}}
+          #cape{transform-box:fill-box;transform-origin:50% 0;animation:sway 5s ease-in-out infinite}
+          @keyframes sway{0%,100%{transform:skewX(-2deg) scaleX(1)}50%{transform:skewX(2deg) scaleX(1.04)}}
+          #rune{transform-box:fill-box;transform-origin:center;animation:spin 50s linear infinite}
+          @keyframes spin{to{transform:rotate(360deg)}}
+          .spark{animation:sp 2.5s ease-in-out infinite}
+          @keyframes sp{50%{opacity:.1}}
+          #eyes{animation:fl 3s infinite}
+          .fog{animation:fog 16s ease-in-out infinite alternate}
+          @keyframes fog{from{transform:translateX(-90px)}to{transform:translateX(90px)}}
+          .ring{display:none;transform-box:fill-box;transform-origin:center;animation:ring 4s ease-out infinite;fill:none;stroke:#39ff14}
+          @keyframes ring{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+          .beam{animation:beam 3s ease-in-out infinite}
+          @keyframes beam{0%,100%{opacity:0;transform:translateY(25px)}50%{opacity:.7;transform:translateY(0)}}
+          .att{animation:bob 4s ease-in-out infinite}
+          @keyframes bob{50%{transform:translateY(-2px)}}
+          #flash{position:fixed;inset:0;background:#9dff4a;opacity:0;pointer-events:none;mix-blend-mode:screen;transition:opacity .08s}
+          </style></head><body>
+          <div id="cam" style="will-change:filter">
+          <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+          <defs>
+          <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#010604"/><stop offset=".5" stop-color="#06190c"/><stop offset="1" stop-color="#020804"/></linearGradient>
+          <radialGradient id="gl"><stop offset="0" stop-color="#b6ff4a"/><stop offset=".4" stop-color="#2cff2c" stop-opacity=".6"/><stop offset="1" stop-color="#2cff2c" stop-opacity="0"/></radialGradient>
+          <radialGradient id="fg"><stop offset="0" stop-color="#ffb84a" stop-opacity=".8"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient>
+          <linearGradient id="st" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3a12"/><stop offset="1" stop-color="#050c05"/></linearGradient>
+          <linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9dff4a" stop-opacity=".5"/><stop offset="1" stop-color="#9dff4a" stop-opacity="0"/></linearGradient>
+          <clipPath id="arch"><path d="M150 430V270Q150 190 200 170Q250 190 250 270V430Z"/></clipPath>
+          </defs>
+          <rect width="400" height="800" fill="url(#wall)"/>
+          <path d="M100 120H300V440H100Z" fill="#031008"/>
+          <path d="M170 60L200 100L230 60V130H170Z" fill="#05150a" stroke="#39ff14" stroke-opacity=".3"/>
+          <ellipse id="glow" cx="200" cy="300" rx="170" ry="190" fill="url(#gl)"/>
+          <g clip-path="url(#arch)" id="big"></g>
+          <path d="M150 430V270Q150 190 200 170Q250 190 250 270V430Z" fill="none" stroke="#020a04" stroke-width="5"/>
+          <path d="M200 170V430M175 180V430M225 180V430M150 300H250M150 370H250" stroke="#020a04" stroke-width="2.5"/>
+          <g id="side"></g>
+          <g fill="#020804"><rect x="0" y="100" width="55" height="350"/><rect x="345" y="100" width="55" height="350"/><rect x="128" y="150" width="14" height="290"/><rect x="258" y="150" width="14" height="290"/></g>
+          <g id="rays" style="mix-blend-mode:screen">
+          <polygon class="ray" points="170,420 230,420 330,700 60,700" fill="url(#rg)"/>
+          <polygon class="ray" style="animation-delay:-2s" points="185,420 215,420 270,700 130,700" fill="url(#rg)"/>
+          <polygon class="ray" style="animation-delay:-4s" points="150,420 175,420 40,700 -60,700" fill="url(#rg)"/>
+          <polygon class="ray" style="animation-delay:-5s" points="225,420 250,420 440,700 360,700" fill="url(#rg)"/>
+          </g>
+          <g id="torches">
+          <g transform="translate(32,360)"><ellipse class="spark" cx="0" cy="-8" rx="38" ry="46" fill="url(#fg)"/><rect x="-3" y="0" width="6" height="90" fill="#2a1a08"/><path d="M-10 0H10L6 -10H-6Z" fill="#6b4410"/><path class="flame" d="M0 -34Q8 -22 5 -12H-5Q-8 -22 0 -34Z" fill="#ffc34a"/></g>
+          <g transform="translate(368,360)"><ellipse class="spark" cx="0" cy="-8" rx="38" ry="46" fill="url(#fg)"/><rect x="-3" y="0" width="6" height="90" fill="#2a1a08"/><path d="M-10 0H10L6 -10H-6Z" fill="#6b4410"/><path class="flame" style="animation-delay:-.2s" d="M0 -34Q8 -22 5 -12H-5Q-8 -22 0 -34Z" fill="#ffc34a"/></g>
+          </g>
+          <g id="stairs"><path d="M120 430H280L400 640V800H0V640Z" fill="url(#st)"/></g>
+          <g id="atts" class="att" fill="#030804" stroke="#39ff14" stroke-opacity=".25">
+          <path d="M170 395q-9 0-9 12l-4 33h26l-4-33q0-12-9-12z"/>
+          <path d="M200 392q-9 0-9 12l-4 36h26l-4-36q0-12-9-12z"/>
+          <path d="M230 395q-9 0-9 12l-4 33h26l-4-33q0-12-9-12z" fill="#2a1608"/>
+          <path d="M82 380q-9 0-9 12l-4 48h26l-4-48q0-12-9-12z"/>
+          <path d="M318 380q-9 0-9 12l-4 48h26l-4-48q0-12-9-12z"/>
+          </g>
+          <g transform="translate(200,520)">
+          <g id="cape"><path d="M-22 -10L-130 130L-10 150L10 150L130 130L22 -10Z" fill="#050d07"/></g>
+          <path d="M-18 -50Q0 -70 18 -50L16 -20H-16Z" fill="#020503"/>
+          <path d="M-4 -34l3 5h2l3-5" stroke="#39ff14" stroke-opacity=".4" fill="none"/>
+          <g id="eyes" fill="#39ff14"><rect x="-9" y="-40" width="6" height="2"/><rect x="3" y="-40" width="6" height="2"/></g>
+          <path d="M-30 -18Q-24 -26 -14 -20L14 -20Q24 -26 30 -18L28 0H-28Z" fill="#101c12" stroke="#7fa88a" stroke-opacity=".6"/>
+          <rect x="-18" y="0" width="36" height="34" fill="#0a150c" stroke="#39ff14" stroke-opacity=".3"/>
+          <rect x="-19" y="30" width="38" height="6" fill="#2a2a2a"/>
+          <path d="M-34 -10L-44 40L-36 46L-28 0Z M34 -10L44 40L36 46L28 0Z" fill="#9db4b8" fill-opacity=".7"/>
+          <path d="M-16 36L-18 90L-8 90L-4 36Z M16 36L18 90L8 90L4 36Z" fill="#06100a"/>
+          <path d="M-20 90H-6V100H-22Z M20 90H6V100H22Z" fill="#000"/>
+          </g>
+          <g transform="translate(200,740) scale(1,.28)">
+          <g id="rune" fill="none" stroke="#39ff14" stroke-width="2.5" style="filter:drop-shadow(0 0 5px #39ff14)">
+          <circle r="170"/><circle r="140" stroke-dasharray="6 10"/><circle r="100"/><path d="M0 -170L147 85H-147Z M0 170L-147 -85H147Z" stroke-width="1.5"/></g></g>
+          <g id="sparks"></g>
+          <defs><linearGradient id="bm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dff3a" stop-opacity="0"/><stop offset="1" stop-color="#7dff3a" stop-opacity=".9"/></linearGradient><filter id="bl"><feGaussianBlur stdDeviation="14"/></filter></defs>
+          <g>
+          <circle class="ring" cx="200" cy="300" r="110" stroke-width="2"/>
+          <circle class="ring" style="animation-delay:-2s" cx="200" cy="300" r="110" stroke-width="2"/>
+          <ellipse class="ring" cx="200" cy="740" rx="170" ry="48" stroke-width="3"/>
+          <ellipse class="ring" style="animation-delay:-2s" cx="200" cy="740" rx="170" ry="48" stroke-width="3"/>
+          </g>
+          <g>
+          <rect class="beam" x="120" y="600" width="3" height="150" fill="url(#bm)"/>
+          <rect class="beam" style="animation-delay:-.8s" x="160" y="590" width="3" height="150" fill="url(#bm)"/>
+          <rect class="beam" style="animation-delay:-1.6s" x="245" y="595" width="3" height="150" fill="url(#bm)"/>
+          <rect class="beam" style="animation-delay:-2.2s" x="285" y="605" width="3" height="150" fill="url(#bm)"/>
+          </g>
+          <g filter="url(#bl)" opacity=".3">
+          <ellipse class="fog" cx="200" cy="690" rx="230" ry="26" fill="#6aff4a"/>
+          <ellipse class="fog" style="animation-duration:21s;animation-direction:alternate-reverse" cx="200" cy="600" rx="210" ry="22" fill="#b6ff6a"/>
+          <ellipse class="fog" style="animation-duration:26s" cx="200" cy="460" rx="190" ry="20" fill="#39ff14"/>
+          </g>
+          </svg>
+          <canvas id="c"></canvas><div id="flash"></div>
+          <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" style="pointer-events:none"><defs><radialGradient id="v"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".8"/></radialGradient></defs><rect width="400" height="800" fill="url(#v)"/></svg>
+          </div>
+          <style>
+          #ui{position:fixed;inset:0;pointer-events:none;font-family:system-ui,sans-serif;color:#eaffe0;-webkit-tap-highlight-color:transparent}
+          #ui>*{pointer-events:auto}
+          #clk{position:absolute;top:calc(env(safe-area-inset-top,0px) + 30px);width:100%;text-align:center;pointer-events:none;text-shadow:0 0 18px #39ff14}
+          #clk b{font-size:58px;font-weight:300;display:block}
+          #dock{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 28px);display:flex;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;background:rgba(5,25,10,var(--da,.55));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(57,255,20,.35);border-radius:26px;scrollbar-width:none}
+          #dock::-webkit-scrollbar{display:none}
+          .app{flex:0 0 20%;scroll-snap-align:start;text-align:center;padding:10px 0 8px;user-select:none;-webkit-user-select:none;touch-action:pan-x;cursor:pointer}
+          .ic{width:var(--is,52px);height:var(--is,52px);margin:auto;border-radius:16px;display:grid;place-items:center;font-size:calc(var(--is,52px)*.5);background:linear-gradient(145deg,#12381a,#061a0a);border:1px solid rgba(57,255,20,.4);box-shadow:0 0 12px rgba(57,255,20,.25)}
+          .app small{display:block;font-size:11px;margin-top:4px}
+          .fab{position:absolute;width:46px;height:46px;border-radius:50%;border:1px solid rgba(57,255,20,.5);background:rgba(5,25,10,.7);color:#bfffa0;font-size:20px;box-shadow:0 0 14px rgba(57,255,20,.3)}
+          #allb{right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 142px)}
+          #gear{right:14px;top:calc(env(safe-area-inset-top,0px) + 14px)}
+          .sheet{position:absolute;inset:0;background:rgba(2,10,5,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transform:translateY(105%);transition:transform .3s;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 14px}
+          .sheet.on{transform:none}
+          .sheet h3{margin:4px 0 10px;font-weight:500}
+          #q{padding:12px;border-radius:14px;border:1px solid rgba(57,255,20,.4);background:#041208;color:#eaffe0;font-size:16px;margin-bottom:8px}
+          #grid{display:grid;grid-template-columns:repeat(4,1fr);overflow:auto;gap:4px}
+          #set label{display:block;margin:14px 0 4px;font-size:14px}
+          #set input[type=range]{width:100%;accent-color:#39ff14}
+          .btn{padding:12px;border-radius:14px;border:1px solid rgba(57,255,20,.5);background:#0a2a12;color:#eaffe0;margin-top:14px;font-size:15px}
+          #dots{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;justify-content:center;gap:8px;pointer-events:none}
+          #dots i{width:7px;height:7px;border-radius:50%;background:#39ff14;opacity:.3;transition:.2s}
+          #dots i.on{opacity:1;box-shadow:0 0 8px #39ff14}
+          #toast{position:absolute;left:50%;top:40%;transform:translateX(-50%);background:rgba(5,25,10,.9);border:1px solid #39ff14;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .25s;pointer-events:none}
+          </style>
+          <div id="ui">
+          <div id="clk"><b id="tm"></b><span id="dt"></span></div>
+          <button class="fab" id="gear" aria-label="Customize">⚙</button>
+          <button class="fab" id="allb" aria-label="All apps">⠿</button>
+          <div id="dock"></div><div id="dots"><i></i><i></i><i></i></div>
+          <div class="sheet" id="drawer"><h3 id="dh">All apps</h3><input id="q" placeholder="Search apps"><div id="grid"></div><button class="btn" id="dx">Close</button></div>
+          <div class="sheet" id="set"><h3>Customize</h3>
+          <label>Animation speed</label><input type="range" id="sp" min=".2" max="3" step=".1">
+          <label>Theme color</label><input type="range" id="hu" min="0" max="360" step="5">
+          <label>Icon size</label><input type="range" id="is" min="40" max="64" step="2">
+          <label>Dock transparency</label><input type="range" id="da" min="0" max="1" step=".05">
+          <label><input type="checkbox" id="an"> Animation ON</label>
+          <label><input type="checkbox" id="ck"> Show clock</label>
+          <button class="btn" id="rs">Reset all</button><button class="btn" id="sx">Done</button></div>
+          <div id="toast"></div>
+          </div>
+          <script>
+          (function(){
+          var A=[["📞","Phone"],["💬","Messages"],["📷","Camera"],["🖼️","Gallery"],["🌐","Browser"],["🎵","Music"],["🗺️","Maps"],["✉️","Mail"],["⏰","Clock"],["🧮","Calculator"],["📝","Notes"],["⚙️","Settings"],["🛍️","Store"],["▶️","Video"],["📁","Files"],["🌦️","Weather"],["📅","Calendar"],["💳","Wallet"],["❤️","Health"],["🎮","Games"],["📚","Books"],["🎙️","Recorder"],["🔦","Torch"],["👤","Contacts"],["🈂️","Translate"],["📰","News"],["🏦","Bank"],["🍔","Food"],["🚕","Cab"],["📻","Radio"],["🎬","Movies"],["🔒","Vault"]];
+          function L(a){if(window.Android&&a[2])Android.launch(a[2]);else L(a)}
+          if(window.Android){try{A=JSON.parse(Android.apps()).map(function(x){return['<img src="data:image/png;base64,'+x.i+'" style="width:100%;height:100%;border-radius:inherit">',x.n,x.p]})}catch(e){}}
+          var D={dock:A.slice(0,15).map(function(_,i){return i}),sp:1,hu:0,is:52,da:.55,an:1,ck:1},S={};
+          function $(i){return document.getElementById(i)}
+          try{S=JSON.parse(localStorage.getItem("lau")||"{}")}catch(e){}
+          for(var k in D)if(S[k]===undefined)S[k]=D[k];S.dock=S.dock.map(function(i){return A[i]?i:0});
+          function sv(){try{localStorage.setItem("lau",JSON.stringify(S))}catch(e){}}
+          function T(m){var t=$("toast");t.textContent=m;t.style.opacity=1;setTimeout(function(){t.style.opacity=0},900)}
+          var rep=null,dock=$("dock");
+          function rd(){dock.innerHTML="";S.dock.forEach(function(ai,s){var a=A[ai],d=document.createElement("div");d.className="app";d.innerHTML='<div class="ic">'+a[0]+'</div><small>'+a[1]+'</small>';
+          var tm,lp,x0;
+          d.onpointerdown=function(e){lp=0;x0=e.clientX;tm=setTimeout(function(){lp=1;if(navigator.vibrate)navigator.vibrate(30);od(s)},500)};
+          d.onpointermove=function(e){if(Math.abs(e.clientX-x0)>8)clearTimeout(tm)};
+          d.onpointercancel=function(){clearTimeout(tm)};
+          d.onpointerup=function(){clearTimeout(tm);if(!lp)L(a)};
+          d.oncontextmenu=function(e){e.preventDefault()};
+          dock.appendChild(d)})}
+          function rg(){var q=$("q").value.toLowerCase(),g=$("grid");g.innerHTML="";A.forEach(function(a,i){if(a[1].toLowerCase().indexOf(q)<0)return;var d=document.createElement("div");d.className="app";d.style.flex="none";d.style.touchAction="auto";d.innerHTML='<div class="ic">'+a[0]+'</div><small>'+a[1]+'</small>';
+          d.onclick=function(){if(rep!==null){S.dock[rep]=i;sv();rd();T(a[1]+" added to dock");cd()}else L(a)};g.appendChild(d)})}
+          function od(s){rep=(s===undefined?null:s);$("dh").textContent=rep===null?"All apps":"Replace "+A[S.dock[rep]][1]+" with:";$("q").value="";rg();$("drawer").classList.add("on")}
+          function cd(){rep=null;$("drawer").classList.remove("on")}
+          $("allb").onclick=function(){od()};$("dx").onclick=cd;$("q").oninput=rg;
+          $("gear").onclick=function(){$("set").classList.add("on")};$("sx").onclick=function(){$("set").classList.remove("on")};
+          function ap(){var r=document.documentElement.style;r.setProperty("--is",S.is+"px");r.setProperty("--da",S.da);$("cam").style.filter="hue-rotate("+S.hu+"deg)";
+          $("c").style.display=S.an?"":"none";$("clk").style.display=S.ck?"":"none";
+          document.getAnimations().forEach(function(a){a.playbackRate=S.sp;S.an?a.play():a.pause()})}
+          [["sp"],["hu"],["is"],["da"]].forEach(function(p){var e=$(p[0]);e.value=S[p[0]];e.oninput=function(){S[p[0]]=+e.value;sv();ap()}});
+          [["an"],["ck"]].forEach(function(p){var e=$(p[0]);e.checked=!!S[p[0]];e.onchange=function(){S[p[0]]=e.checked?1:0;sv();ap()}});
+          $("rs").onclick=function(){S=JSON.parse(JSON.stringify(D));sv();["sp","hu","is","da"].forEach(function(k){$(k).value=S[k]});$("an").checked=$("ck").checked=true;rd();ap()};
+          function ck(){var d=new Date();$("tm").textContent=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("dt").textContent=d.toLocaleDateString([],{weekday:"long",day:"numeric",month:"long"})}
+          ck();setInterval(ck,10000);rd();dock.onscroll=function(){var p=Math.round(dock.scrollLeft/dock.clientWidth),d=$("dots").children;for(var i=0;i<3;i++)d[i].className=i==p?"on":""};dock.onscroll();setTimeout(ap,400);setInterval(function(){if(S.sp!=1&&S.an)document.getAnimations().forEach(function(a){a.playbackRate=S.sp})},3000);
+          })();
+          </script>
+          <script>
+          (function(){
+          var ns="http://www.w3.org/2000/svg",cl=["#39ff14","#8cff2a","#1faa2a","#d4ff3a","#ffb300","#12822a"];
+          function E(t,a,p){var e=document.createElementNS(ns,t);for(var k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+          function R(){return Math.random()}
+          var B=document.getElementById("big");
+          for(var y=0;y<7;y++)for(var x=0;x<4;x++){var r=E("rect",{x:150+x*25,y:170+y*37,width:25,height:37,fill:cl[Math.floor(R()*6)],class:"pane"},B);r.style.animationDelay=-R()*4+"s";r.style.animationDuration=3+R()*4+"s"}
+          var S=document.getElementById("side");
+          [[72,16],[100,16],[284,16],[312,16]].forEach(function(w){for(var y=0;y<9;y++){var r=E("rect",{x:w[0],y:140+y*30,width:w[1],height:30,fill:cl[Math.floor(R()*6)],opacity:.8,class:"pane"},S);r.style.animationDelay=-R()*4+"s"}});
+          var ST=document.getElementById("stairs");
+          for(var i=0;i<14;i++){var y=432+i*26,k=(y-430)/370,l=120-120*k,rr=280+120*k;
+          E("line",{x1:l,y1:y,x2:rr,y2:y,stroke:i%2?"#d4ff3a":"#6aff2a","stroke-opacity":.18,"stroke-width":1.5},ST)}
+          var SP=document.getElementById("sparks");
+          for(var j=0;j<26;j++){var a=R()*6.283,rd=60+R()*110,s=E("circle",{cx:200+Math.cos(a)*rd,cy:740+Math.sin(a)*rd*.28,r:1.6,fill:"#7dff3a",class:"spark",style:"filter:drop-shadow(0 0 3px #39ff14)"},SP);s.style.animationDelay=-R()*3+"s"}
+          var c=document.getElementById("c"),g=c.getContext("2d"),W,H,ps=[];
+          function rs(){W=c.width=innerWidth;H=c.height=innerHeight}rs();addEventListener("resize",rs);
+          function mk(y){return{x:R()*W,y:y,r:R()*1.8+.5,v:R()*.5+.2,s:R()*6.28,a:R()*.6+.3,o:R()<.25}}
+          for(var i=0;i<130;i++)ps.push(mk(R()*H));
+          function f(){g.clearRect(0,0,W,H);
+          ps.forEach(function(p,i){p.y-=p.v;p.s+=.02;p.x+=Math.sin(p.s)*.35;if(p.y<-10)ps[i]=mk(H+10);
+          g.beginPath();g.arc(p.x,p.y,p.r,0,6.283);g.fillStyle=p.o?"rgba(255,190,70,"+p.a+")":"rgba(130,255,70,"+p.a+")";g.shadowBlur=9;g.shadowColor=p.o?"#ffb300":"#39ff14";g.fill()});
+          requestAnimationFrame(f)}f();
+          var P=document.querySelectorAll(".pane"),F=document.getElementById("flash");
+          setInterval(function(){for(var i=0;i<8;i++)P[Math.floor(R()*P.length)].setAttribute("fill",cl[Math.floor(R()*6)])},1500);
+          (function z(){setTimeout(function(){F.style.opacity=.3;setTimeout(function(){F.style.opacity=0;setTimeout(function(){F.style.opacity=.2;setTimeout(function(){F.style.opacity=0},90)},120)},80);z()},4000+R()*5000)})();
+          })();
+          </script></body></html>
+          EOF
+          cat > proj/settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "DoomLauncher"
+          include(":app")
+          EOF
+          cat > proj/build.gradle <<'EOF'
+          plugins {
+            id 'com.android.application' version '8.5.0' apply false
+            id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+          }
+          EOF
+          echo "org.gradle.jvmargs=-Xmx2g" > proj/gradle.properties
+          cat > proj/app/build.gradle <<'EOF'
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android {
+            namespace 'com.doom.launcher'
+            compileSdk 34
+            defaultConfig { applicationId 'com.doom.launcher'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+            kotlinOptions { jvmTarget = '17' }
+          }
+          EOF
+          cat > $P/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+            <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+            <application android:label="Launcher" android:icon="@android:drawable/sym_def_app_icon" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.HOME"/>
+                  <category android:name="android.intent.category.DEFAULT"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > $P/java/com/doom/launcher/MainActivity.kt <<'EOF'
+          package com.doom.launcher
+          import android.app.Activity
+          import android.content.Intent
+          import android.graphics.Bitmap
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.drawable.Drawable
+          import android.os.Bundle
+          import android.util.Base64
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebView
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.ByteArrayOutputStream
+
+          class MainActivity : Activity() {
+            private lateinit var w: WebView
+            inner class Br {
+              @JavascriptInterface fun apps(): String {
+                val pm = packageManager
+                val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val arr = JSONArray()
+                pm.queryIntentActivities(i, 0)
+                  .filter { it.activityInfo.packageName != packageName }
+                  .sortedBy { it.loadLabel(pm).toString().lowercase() }
+                  .forEach {
+                    val o = JSONObject()
+                    o.put("n", it.loadLabel(pm).toString())
+                    o.put("p", it.activityInfo.packageName)
+                    o.put("i", icon(it.loadIcon(pm)))
+                    arr.put(o)
+                  }
+                return arr.toString()
+              }
+              @JavascriptInterface fun launch(p: String) {
+                packageManager.getLaunchIntentForPackage(p)?.let { startActivity(it) }
+              }
+            }
+            private fun icon(d: Drawable): String {
+              val bm = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+              d.setBounds(0, 0, 96, 96)
+              d.draw(Canvas(bm))
+              val o = ByteArrayOutputStream()
+              bm.compress(Bitmap.CompressFormat.PNG, 100, o)
+              return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP)
+            }
+            override fun onCreate(b: Bundle?) {
+              super.onCreate(b)
+              window.statusBarColor = Color.parseColor("#010503")
+              window.navigationBarColor = Color.parseColor("#010503")
+              w = WebView(this)
+              w.setBackgroundColor(Color.BLACK)
+              w.isHapticFeedbackEnabled = false
+              w.setOnLongClickListener { true }
+              w.settings.javaScriptEnabled = true
+              w.settings.domStorageEnabled = true
+              w.addJavascriptInterface(Br(), "Android")
+              setContentView(w)
+              w.loadUrl("file:///android_asset/index.html")
+            }
+            override fun onBackPressed() {
+              w.evaluateJavascript("document.querySelectorAll('.sheet.on').forEach(function(e){e.classList.remove('on')})", null)
+            }
+          }
+          EOF
+      - name: Build APK
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Launcher-APK
+          path: proj/app/build/outputs/apk/debug/app-debug.apk
